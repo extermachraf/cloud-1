@@ -1,0 +1,61 @@
+services:
+  mariadb:
+    build: ./mariadb
+    container_name: mariadb
+    restart: always
+    env_file:
+      - ./envs/.env.mariadb
+    volumes:
+      - ./mariadb/data:/var/lib/mysql
+      - ./mariadb/data:/var/lib/conf.d
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+  phpmyadmin:
+    build: ./phpmyadmin
+    container_name: phpmyadmin
+    restart: always
+    depends_on:
+      - mariadb
+    expose:
+      - "80"
+    networks:
+      - backend
+  wordpress:
+    image: wordpress:latest
+    container_name: wordpress
+    restart: always
+    env_file:
+      - ./envs/.env.wordpress
+    depends_on:
+      - mariadb
+    volumes:
+      - ./wordpress:/var/www/html
+    networks:
+      - backend
+      - frontend
+    expose:
+      - "80"
+  nginx:
+    build: ./nginx
+    container_name: nginx
+    restart: always
+    depends_on:
+      - wordpress
+      - phpmyadmin
+    ports:
+      - "80:80"
+    networks:
+      - frontend
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+  frontend:
+    driver: bridge
