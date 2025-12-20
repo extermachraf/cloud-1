@@ -1,0 +1,40 @@
+- name: Final Security and TLS Hardening
+  hosts: webservers
+  become: yes
+  tasks:
+    - name: 1. Install UFW and OpenSSL
+      ansible.builtin.apt:
+        name:
+          - ufw
+          - openssl
+        state: present
+
+    - name: 2. Configure UFW Firewall
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "22"
+        - "80"
+        - "443"
+
+    - name: 3. Enable UFW and Deny everything else
+      community.general.ufw:
+        state: enabled
+        policy: deny
+
+    - name: 4. Create Directory for SSL Certificates
+      ansible.builtin.file:
+        path: /opt/cloud1/nginx/ssl
+        state: directory
+        mode: "0755"
+
+    - name: 5. Generate Self-Signed SSL Certificate
+      ansible.builtin.command: >
+        openssl req -x509 -nodes -days 365 -newkey rsa:2048
+        -keyout /opt/cloud1/nginx/ssl/nginx.key
+        -out /opt/cloud1/nginx/ssl/nginx.crt
+        -subj "/C=MA/ST=Khouribga/L=Khouribga/O=42/OU=Cloud1/CN={{ ansible_host }}"
+      args:
+        creates: /opt/cloud1/nginx/ssl/nginx.crt

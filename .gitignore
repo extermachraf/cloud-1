@@ -1,3 +1,6 @@
-envs/*
-mariadb/data
-wordpress/
+wordpres-configuration/envs/*
+wordpres-configuration/mariadb/data
+wordpres-configuration/wordpress/
+secrets/
+vars/secretexample
+password.txt

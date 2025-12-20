@@ -4,7 +4,7 @@ services:
     container_name: mariadb
     restart: always
     env_file:
-      - ./envs/.env.mariadb
+      - .env.mariadb
     volumes:
       - ./mariadb/data:/var/lib/mysql
       - ./mariadb/data:/var/lib/conf.d
@@ -20,6 +20,8 @@ services:
     build: ./phpmyadmin
     container_name: phpmyadmin
     restart: always
+    environment:
+      PMA_HOST: mariadb # 👈 FIX: This is the critical line for name resolution
     depends_on:
       - mariadb
     expose:
@@ -31,7 +33,7 @@ services:
     container_name: wordpress
     restart: always
     env_file:
-      - ./envs/.env.wordpress
+      - .env.wordpress
     depends_on:
       - mariadb
     volumes:
@@ -50,6 +52,9 @@ services:
       - phpmyadmin
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
     networks:
       - frontend
       - backend

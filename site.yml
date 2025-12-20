@@ -1,0 +1,9 @@
+---
+# 1. SETUP DOCKER (Playbook 01)
+- import_playbook: 01_prerequisites.yml
+
+# 2. DEPLOY APPLICATION (Playbook 02)
+- import_playbook: 02_app_deployment.yml
+
+# 3. SECURITY & TLS (Playbook 03)
+- import_playbook: 03_security_and_cleanup.yml

@@ -1,0 +1,70 @@
+# Playbook to copy files, template secrets, and run 'docker compose up'.
+- name: Application Deployment and Launch
+  hosts: webservers
+  become: yes
+  vars_files:
+    # 🔑 IMPORTANT: This loads variables (your passwords) from the encrypted Vault file.
+    - vars/secrets.yml
+  tasks:
+    - name: 1. Create the remote project directory /opt/cloud1
+      ansible.builtin.file:
+        path: /opt/cloud1
+        state: directory
+        mode: "0755"
+
+    - name: 2. Create local persistent volume directories (MariaDB and WordPress)
+      # These directories on the remote host must exist before 'docker compose up' runs,
+      # ensuring data persistence after reboot.
+      ansible.builtin.file:
+        path: "/opt/cloud1/{{ item }}/data"
+        state: directory
+        mode: "0755"
+        owner: 1000 # Good practice to set an owner for potential permission issues
+        group: 1000
+      loop:
+        - mariadb
+        - wordpress
+
+    - name: 3. Synchronize application files, IGNORING unnecessary directories
+      # 🎯 MUST use the synchronize module to apply rsync_opts exclusions!
+      ansible.posix.synchronize:
+        src: ./wordpres-configuration/
+        dest: /opt/cloud1/
+        mode: push
+        dirs: yes
+        # 🎯 CRITICAL EXCLUSIONS: Ignore the local data folders
+        rsync_opts:
+          - "--exclude=mariadb/data/" # Ignore the local MariaDB persistence folder
+          - "--exclude=wordpress/data/" # Ignore the local WordPress persistence folder
+          - "--exclude=.git"
+          - "--exclude=*.swp"
+    - name: 4. Template MariaDB .env file with secrets
+      # Uses the 'template' module to inject the decrypted mariadb secrets from the Vault
+      # into the .j2 file and copies the resulting .env file to the remote server.
+      ansible.builtin.template:
+        src: wordpres-configuration/envs/.env.mariadb.j2
+        dest: /opt/cloud1/.env.mariadb
+        owner: root
+        group: root
+        mode: "0600" # Secure permissions: only root can read/write
+
+    - name: 5. Template WordPress .env file with secrets
+      # Inject the decrypted WordPress secrets similarly.
+      ansible.builtin.template:
+        src: wordpres-configuration/envs/.env.wordpress.j2
+        dest: /opt/cloud1/.env.wordpress
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: 6. Run docker compose up (Build images and launch containers)
+      # This task launches all services defined in your docker-compose.yml.
+      community.docker.docker_compose_v2:
+        project_src: /opt/cloud1
+        state: present # Ensures containers are created and running
+        build: always # Builds custom images (Nginx, MariaDB, etc.)
+      register: deploy_status
+
+    - name: Check deployment status and container uptime
+      ansible.builtin.debug:
+        var: deploy_status # 👈 KEEP THIS ONE to see container details
