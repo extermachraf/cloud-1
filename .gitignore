@@ -4,3 +4,5 @@ wordpres-configuration/wordpress/
 secrets/
 vars/secretexample
 password.txt
+.vscode
+full-deploy.sh
